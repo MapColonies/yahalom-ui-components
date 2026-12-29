@@ -57,20 +57,22 @@ namespace YahalomUIPackage.Runtime.Tooltip
             _rootCanvasResolved = false;
         }
 
-        public void Show(Object owner, RectTransform target, string title, string text, float gap)
+        public void Show(Object owner, RectTransform target, string title, string text, float gap,
+            YahalomTooltipPlacement placement = YahalomTooltipPlacement.AboveOrBelow)
         {
             _owner = owner;
             SetContent(title, text);
-            Place(target, gap);
+            Place(target, gap, placement);
             _targetAlpha = 1f;
         }
 
-        public void Refresh(Object owner, RectTransform target, string title, string text, float gap)
+        public void Refresh(Object owner, RectTransform target, string title, string text, float gap,
+            YahalomTooltipPlacement placement = YahalomTooltipPlacement.AboveOrBelow)
         {
             if (_owner != owner) return;
 
             SetContent(title, text);
-            Place(target, gap);
+            Place(target, gap, placement);
         }
 
         public void Hide(Object owner)
@@ -92,7 +94,26 @@ namespace YahalomUIPackage.Runtime.Tooltip
             LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
         }
 
-        private void Place(RectTransform target, float gap)
+        private void Place(RectTransform target, float gap, YahalomTooltipPlacement placement)
+        {
+            if (placement == YahalomTooltipPlacement.Right)
+                PlaceRight(target, gap);
+            else
+                PlaceAboveOrBelow(target, gap);
+        }
+
+        private void PlaceRight(RectTransform target, float gap)
+        {
+            target.GetWorldCorners(_corners);
+            Vector3 rightCenter = (_corners[2] + _corners[3]) * 0.5f;
+            Vector3 offset = target.right * (gap * Rect.lossyScale.x);
+
+            Rect.pivot = new Vector2(0f, 0.5f);
+            Rect.position = rightCenter + offset;
+            SetArrowPointingLeft();
+        }
+
+        private void PlaceAboveOrBelow(RectTransform target, float gap)
         {
             target.GetWorldCorners(_corners);
             Vector3 topCenter = (_corners[1] + _corners[2]) * 0.5f;
@@ -165,15 +186,32 @@ namespace YahalomUIPackage.Runtime.Tooltip
             SaveArrowDefaults();
             if (!_arrowDefaultsSaved) return;
 
-            Vector2 anchor = above ? _arrowDefaultAnchor : new Vector2(_arrowDefaultAnchor.x, 1f - _arrowDefaultAnchor.y);
+            if (above)
+                ApplyArrow(_arrowDefaultAnchor, _arrowDefaultPosition, 0f);
+            else
+                ApplyArrow(
+                    new Vector2(_arrowDefaultAnchor.x, 1f - _arrowDefaultAnchor.y),
+                    new Vector2(_arrowDefaultPosition.x, -_arrowDefaultPosition.y),
+                    180f);
+        }
+
+        private void SetArrowPointingLeft()
+        {
+            SaveArrowDefaults();
+            if (!_arrowDefaultsSaved) return;
+
+            ApplyArrow(
+                new Vector2(_arrowDefaultAnchor.y, 1f - _arrowDefaultAnchor.x),
+                new Vector2(_arrowDefaultPosition.y, -_arrowDefaultPosition.x),
+                -90f);
+        }
+
+        private void ApplyArrow(Vector2 anchor, Vector2 position, float rotationDegrees)
+        {
             _arrow.anchorMin = anchor;
             _arrow.anchorMax = anchor;
-            _arrow.anchoredPosition = above
-                ? _arrowDefaultPosition
-                : new Vector2(_arrowDefaultPosition.x, -_arrowDefaultPosition.y);
-            _arrow.localRotation = above
-                ? _arrowDefaultRotation
-                : _arrowDefaultRotation * Quaternion.Euler(0f, 0f, 180f);
+            _arrow.anchoredPosition = position;
+            _arrow.localRotation = _arrowDefaultRotation * Quaternion.Euler(0f, 0f, rotationDegrees);
         }
     }
 }
